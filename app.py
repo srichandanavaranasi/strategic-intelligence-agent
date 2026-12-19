@@ -1,19 +1,6 @@
 import streamlit as st
 import pandas as pd
 from datetime import date
-from backend.database import (
-    create_database,
-    add_competitor,
-    add_event,
-    get_events,
-    get_all_events,
-    get_competitor_by_name,
-    get_history,
-    add_response,
-    add_outcome
-)
-create_database()
-
 
 st.set_page_config(
     page_title="Strategic Intelligence Agent",
@@ -43,13 +30,12 @@ page = st.sidebar.radio(
     ]
 )
 
-
 # Dashboard
 if page == "Dashboard":
 
     st.header("Overview")
 
-    events = get_all_events()
+    events = st.session_state.events
 
     competitors = {
         event["competitor"] for event in events
@@ -70,6 +56,27 @@ if page == "Dashboard":
         )
     else:
         st.info("No competitor events added yet.")
+
+    # NEW CODE STARTS HERE
+    st.subheader("Saved Company Responses")
+
+    responses_found = False
+
+    for event in st.session_state.events:
+        if event.get("response"):
+            responses_found = True
+            response = event["response"]
+
+            with st.expander(event["competitor"]):
+                st.write("Event:", event["description"])
+                st.write("Decision:", response["decision"])
+                st.write("Reason:", response["reason"])
+                st.write("Outcome:", response["outcome"])
+
+    if not responses_found:
+        st.info("No company responses recorded yet.")
+
+    # NEW CODE ENDS HERE
 
 
 # Add Event
@@ -122,35 +129,25 @@ elif page == "Add Competitor Event":
             st.error("Please provide an evidence source.")
 
         else:
-            existing_competitor = get_competitor_by_name(competitor.strip())
-
-            if existing_competitor:
-                competitor_id = existing_competitor["competitor_id"]
-            else:
-                competitor_id = add_competitor(
-                    competitor.strip(),
-                    "Unknown",
-                    ""
-                )
-
             event = {
-                "competitor_id": competitor_id,
+                "competitor": competitor,
                 "event_type": event_type,
                 "description": description,
                 "event_date": str(event_date),
-                "source_url": source_url or "",
-                "evidence_status": evidence_status
+                "evidence_status": evidence_status,
+                "source_url": source_url or None
             }
 
-            add_event(event)
+            st.session_state.events.append(event)
 
-            st.success("Event successfully saved to SQLite database!")
+            st.success("Event saved in this demo session!")
+
 # Strategic Analysis
 elif page == "Strategic Analysis":
 
     st.header("Strategic Analysis")
 
-    events = get_all_events()
+    events = st.session_state.events
 
     if not events:
         st.warning("Add a competitor event first.")
@@ -160,9 +157,9 @@ elif page == "Strategic Analysis":
             "Select Event",
             range(len(events)),
             format_func=lambda i: (
-                    events[i]["competitor"] + " — "
-                    + events[i]["description"]
-)
+                events[i]["competitor"] + " — "
+                + events[i]["description"]
+            )
         )
 
         event = events[index]
@@ -213,25 +210,19 @@ elif page == "Historical Memory":
         st.write("Illustrative outcome: Trial sign-ups rose 12%")
 
 # Company Response
-
-# Company Response
 elif page == "Company Response":
 
     st.header("Record Company Response")
 
-    events = get_all_events()
-
-    if not events:
+    if not st.session_state.events:
         st.warning("Add a competitor event first.")
 
     else:
         index = st.selectbox(
             "Related Event",
-            range(len(events)),
+            range(len(st.session_state.events)),
             format_func=lambda i: (
-                events[i]["competitor"] + " — "
-                + events[i]["description"]
-            )
+                st.session_state.events[i]["description"]            )
         )
 
         decision = st.selectbox(
@@ -243,21 +234,10 @@ elif page == "Company Response":
         outcome = st.text_area("Recorded Outcome (if known)")
 
         if st.button("Save Response"):
+            st.session_state.events[index]["response"] = {
+                "decision": decision,
+                "reason": reason,
+                "outcome": outcome or "Pending"
+            }
 
-            event_id = events[index]["event_id"]
-
-            response_id = add_response(
-                event_id,
-                decision,
-                reason
-            )
-
-            if outcome.strip():
-                add_outcome(
-                    response_id,
-                    "business_outcome",
-                    outcome,
-                    "fictional_demo"
-                )
-
-            st.success("Company response saved to SQLite!")
+            st.success("Response saved in this demo session!")
