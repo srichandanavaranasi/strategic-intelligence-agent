@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 from datetime import date
@@ -15,7 +14,9 @@ from backend.database import (
     add_outcome
 )
 
-from hindsight.memory import (
+from backend.analysis_engine import analyse_event
+
+from backend.hindsight.memory import (
     store_memory,
     retrieve_memory,
     reflect_memory
@@ -30,6 +31,7 @@ st.set_page_config(
     page_icon="📊",
     layout="wide"
 )
+create_database()
 
 st.title("📊 Strategic Intelligence Agent")
 st.caption("AI-Powered Competitive Intelligence")
@@ -50,7 +52,6 @@ page = st.sidebar.radio(
     ]
 )
 
-
 # --------------------------------------------------
 # DASHBOARD
 # --------------------------------------------------
@@ -69,7 +70,7 @@ if page == "Dashboard":
 
     col1.metric("Competitors", len(competitors))
     col2.metric("Total Events", len(events))
-    col3.metric("Memory Status", "Connected")
+    col3.metric("Memory Status", "Demo Mode")
 
     st.subheader("Recent Competitor Activities")
 
@@ -184,10 +185,8 @@ elif page == "Add Competitor Event":
                 st.error(str(e))
 
 
-# --------------------------------------------------
-# STRATEGIC ANALYSIS
-# --------------------------------------------------
 
+# Strategic Analysis
 elif page == "Strategic Analysis":
 
     st.header("Strategic Analysis")
@@ -195,90 +194,75 @@ elif page == "Strategic Analysis":
     events = get_all_events()
 
     if not events:
-
         st.warning("Add a competitor event first.")
 
     else:
-
         index = st.selectbox(
             "Select Event",
             range(len(events)),
             format_func=lambda i: (
-                events[i]["competitor"]
-                + " — "
+                events[i]["competitor"] + " — "
                 + events[i]["description"]
             )
         )
 
         event = events[index]
 
-        st.write(event["description"])
+        st.write("**Competitor:**", event["competitor"])
+        st.write("**Event:**", event["description"])
+        st.write("**Event Type:**", event["event_type"])
+        st.write("**Evidence:**", event["evidence_status"])
 
         if st.button("Analyse Event"):
 
             try:
-                memories = retrieve_memory(event["description"])
+                result = analyse_event(
+                    event,
+                    event["competitor_id"]
+                )
 
-                st.subheader("Historical Intelligence Insight")
+                st.success("Analysis completed!")
 
-                if memories:
+                st.subheader("Potential Business Impact")
 
-                    insight = reflect_memory(
-                        f"Analyse this competitor event: "
-                        f"{event['description']}. "
-                        f"Consider these historical memories: "
-                        f"{memories}. "
-                        "Suggest strategic options and explain "
-                        "the reasoning."
-                    )
+                impact = result["impact_assessment"]
 
-                    st.write(insight)
+                st.write(impact["summary"])
 
-                else:
-                    st.info(
-                        "No historical memories found for this event yet."
-                    )
+                st.write("**Risks**")
+                for risk in impact["risks"]:
+                    st.write("- ", risk)
+
+                st.write("**Opportunities**")
+                for opportunity in impact["opportunities"]:
+                    st.write("- ", opportunity)
+
+                st.write("**Confidence:**", impact["confidence"])
+
+                st.subheader("Historical Context")
+
+                history = result["historical_context"]
+
+                st.write(history["sqlite_history"])
+
+                st.write(
+                    "**Hindsight Status:**",
+                    history["hindsight_status"]
+                )
+
+                st.subheader("Strategic Options")
+
+                for option in result["strategic_options"]:
+                    with st.expander(option["option"]):
+                        st.write("**Rationale:**", option["rationale"])
+                        st.write("**Benefits:**", option["benefits"])
+                        st.write("**Risks:**", option["risks"])
+                        st.write("**Next Step:**", option["next_step"])
+
+                st.info(result["disclaimer"])
 
             except Exception as e:
-
-                st.error(
-                    f"Historical analysis failed: {e}"
-                )
-
-            st.subheader("Potential Business Impact")
-
-            if event["event_type"] == "pricing_change":
-
-                st.write(
-                    "Possible pricing pressure and increased competition."
-                )
-
-            elif event["event_type"] == "product_launch":
-
-                st.write(
-                    "Evaluate product differentiation and potential "
-                    "market share impact."
-                )
-
-            elif event["event_type"] == "market_expansion":
-
-                st.write(
-                    "Evaluate changes in market competition and "
-                    "customer reach."
-                )
-
-            else:
-
-                st.write(
-                    "Evaluate the event's relevance to our company's "
-                    "strategy."
-                )
-
-            st.subheader("Strategic Options")
-
-            st.write("**Respond:** Evaluate competitive action.")
-            st.write("**Monitor:** Observe market reactions.")
-            st.write("**No Action:** Maintain current strategy.")
+                st.error(f"Analysis failed: {e}")
 
 
 # --------------------------------------------------
@@ -302,18 +286,28 @@ elif page == "Historical Memory":
         else:
 
             try:
+                from backend.hindsight.memory import (
+                    retrieve_memory,
+                    hindsight_status
+                )
+
                 memories = retrieve_memory(query)
+
+                st.subheader("Memory Service Status")
+                st.write(hindsight_status())
 
                 if memories:
 
                     st.subheader("Retrieved Historical Memories")
 
                     for memory in memories:
-                        st.write("• " + memory)
+                        st.write("• " + str(memory))
 
                 else:
 
-                    st.info("No relevant memories found.")
+                    st.info(
+                        "No stored Hindsight memories are currently available."
+                    )
 
             except Exception as e:
 
@@ -325,6 +319,7 @@ elif page == "Historical Memory":
         st.write("Event: Reduced price by 15%")
         st.write("Response: Introduced premium feature")
         st.write("Illustrative outcome: Trial sign-ups rose 12%")
+
 
 
 # --------------------------------------------------
@@ -366,42 +361,53 @@ elif page == "Company Response":
 
         if st.button("Save Response"):
 
-            try:
-                event_id = events[index]["event_id"]
+            if not reason.strip():
 
-                response_id = add_response(
-                    event_id,
-                    decision,
-                    reason
-                )
+                st.warning("Please enter a reason for the decision.")
 
-                if outcome.strip():
+            else:
 
-                    add_outcome(
-                        response_id,
-                        "business_outcome",
-                        outcome,
-                        "fictional_demo"
+                try:
+                    event_id = events[index]["event_id"]
+
+                    response_id = add_response(
+                        event_id,
+                        decision,
+                        reason
                     )
 
-                response_memory = (
-                    f"Company response to "
-                    f"{events[index]['competitor']}: "
-                    f"{events[index]['description']}. "
-                    f"Decision: {decision}. "
-                    f"Reason: {reason}. "
-                    f"Recorded outcome: "
-                    f"{outcome or 'Not yet known'}."
-                )
+                    if outcome.strip():
 
-                store_memory(response_memory)
+                        add_outcome(
+                            response_id,
+                            "business_outcome",
+                            outcome,
+                            "fictional_demo"
+                        )
 
-                st.success(
-                    "Company response saved to SQLite and Hindsight!"
-                )
+                    response_memory = (
+                        f"Company response to "
+                        f"{events[index]['competitor']}: "
+                        f"{events[index]['description']}. "
+                        f"Decision: {decision}. "
+                        f"Reason: {reason}. "
+                        f"Recorded outcome: "
+                        f"{outcome or 'Not yet known'}."
+                    )
 
-            except Exception as e:
+                    memory_status = store_memory(response_memory)
 
-                st.error(
-                    f"Could not save the company response: {e}"
-                )
+                    st.success(
+                        "Company response and outcome saved to SQLite!"
+                    )
+
+                    st.info(
+                        "Hindsight memory status: "
+                        + str(memory_status)
+                    )
+
+                except Exception as e:
+
+                    st.error(
+                        f"Could not save the company response: {e}"
+                    )
