@@ -1,0 +1,28 @@
+1. Add this import near the top of app.py:
+   from backend.analysis_engine import analyse_event
+
+2. In backend/database.py, update get_all_events() SELECT list to include:
+   events.competitor_id,
+   This is required because analyse_event() needs the competitor ID.
+
+3. In app.py, inside the Strategic Analysis page, replace the current mock
+   analysis block with:
+       if st.button("Analyse Event"):
+           result = analyse_event(event, event["competitor_id"])
+           st.subheader("Potential Business Impact")
+           st.write(result["impact_assessment"]["summary"])
+           st.write("Risks:", result["impact_assessment"]["risks"])
+           st.write("Opportunities:", result["impact_assessment"]["opportunities"])
+           st.caption(result["impact_assessment"]["confidence"])
+           st.subheader("Strategic Options")
+           for option in result["strategic_options"]:
+               st.markdown(f"**{option['option']}**")
+               st.write(option["rationale"])
+               st.write("Benefits:", option["benefits"])
+               st.write("Risks:", option["risks"])
+               st.write("Next step:", option["next_step"])
+           st.caption(result["disclaimer"])
+
+4. This is a demo fallback, not a connected LLM or Hindsight service.
+   Do not label it as live AI/Hindsight integration until those services
+   are configured and tested.
