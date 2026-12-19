@@ -9,51 +9,88 @@ from backend.database import (
     get_history
 )
 
+
 def test_backend():
     create_database()
 
-    competitor_id = add_competitor(
-        "Demo Company",
+    # Add two fictional competitors
+    alpha_id = add_competitor(
+        "AlphaTech",
         "Technology",
-        "https://example.com"
+        "https://alphatech.example.com"
     )
 
-    event_id = add_event({
-        "competitor_id": competitor_id,
+    beta_id = add_competitor(
+        "BetaCloud",
+        "Cloud Computing",
+        "https://betacloud.example.com"
+    )
+
+    # Add three fictional competitor events
+    event1 = add_event({
+        "competitor_id": alpha_id,
         "event_type": "product_launch",
-        "description": "Demo product launch",
+        "description": "AlphaTech launched a new software product.",
         "evidence_status": "fictional_demo"
     })
 
-    response_id = add_response(
-        event_id,
+    event2 = add_event({
+        "competitor_id": alpha_id,
+        "event_type": "pricing_change",
+        "description": "AlphaTech introduced a promotional price.",
+        "evidence_status": "fictional_demo"
+    })
+
+    event3 = add_event({
+        "competitor_id": beta_id,
+        "event_type": "service_expansion",
+        "description": "BetaCloud expanded its cloud services.",
+        "evidence_status": "fictional_demo"
+    })
+
+    # Add strategic responses
+    response1 = add_response(
+        event1,
         "Monitor",
-        "Wait and observe market response"
+        "Observe customer response to the new product."
     )
 
+    response2 = add_response(
+        event3,
+        "Respond",
+        "Evaluate opportunities in the expanded cloud market."
+    )
+
+    # Add outcomes
     add_outcome(
-        response_id,
-        "market_response",
-        "Demo outcome recorded",
+        response1,
+        "customer_interest",
+        "Demo customer interest recorded.",
         "fictional_demo"
     )
 
-    print("Events:", get_events(competitor_id))
-    print("History:", get_history(competitor_id))
-    print("BACKEND INTEGRATION TEST PASSED!")
+    add_outcome(
+        response2,
+        "market_opportunity",
+        "Demo market opportunity recorded.",
+        "fictional_demo"
+    )
+
+    # Retrieve and display records
+    print("\nALPHATECH EVENTS:")
+    print(get_events(alpha_id))
+
+    print("\nBETACLOUD EVENTS:")
+    print(get_events(beta_id))
+
+    print("\nALPHATECH HISTORY:")
+    print(get_history(alpha_id))
+
+    print("\nBETACLOUD HISTORY:")
+    print(get_history(beta_id))
+
+    print("\nBACKEND INTEGRATION TEST PASSED!")
+
 
 if __name__ == "__main__":
     test_backend()
-from backend.database import get_connection
-
-conn = get_connection()
-
-tables = conn.execute(
-    "SELECT name FROM sqlite_master WHERE type='table'"
-).fetchall()
-
-print("\nDATABASE TABLES:")
-for table in tables:
-    print(table[0])
-
-conn.close()
