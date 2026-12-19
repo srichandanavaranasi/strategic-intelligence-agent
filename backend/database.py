@@ -214,6 +214,7 @@ def get_all_events():
     cursor.execute("""
         SELECT
             competitors.name AS competitor,
+            events.competitor_id,
             events.event_id,
             events.event_type,
             events.description,
