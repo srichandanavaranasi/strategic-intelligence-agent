@@ -5,7 +5,8 @@ from backend.database import (
     create_database,
     add_competitor,
     add_event,
-    get_all_events
+    get_all_events,
+    get_competitor_by_name
 )
 
 from backend.analysis_engine import analyse_event
@@ -138,18 +139,29 @@ elif page == "Add Competitor Event":
             st.error("Please provide an evidence source.")
 
         else:
-            event = {
-                "competitor": competitor,
-                "event_type": event_type,
-                "description": description,
-                "event_date": str(event_date),
-                "evidence_status": evidence_status,
-                "source_url": source_url or None
-            }
+    existing_competitor = get_competitor_by_name(competitor)
 
-            st.session_state.events.append(event)
+    if existing_competitor:
+        competitor_id = existing_competitor["competitor_id"]
+    else:
+        competitor_id = add_competitor(
+            competitor,
+            "Unknown",
+            ""
+        )
 
-            st.success("Event saved in this demo session!")
+    event = {
+        "competitor_id": competitor_id,
+        "event_type": event_type,
+        "description": description,
+        "event_date": str(event_date),
+        "source_url": source_url or "",
+        "evidence_status": evidence_status
+    }
+
+    add_event(event)
+
+    st.success("Event saved successfully in SQLite!")
 
 # Strategic Analysis
 elif page == "Strategic Analysis":
