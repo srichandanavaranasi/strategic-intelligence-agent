@@ -1,32 +1,42 @@
+
 import streamlit as st
 import pandas as pd
 from datetime import date
+
 from backend.database import (
     create_database,
     add_competitor,
     add_event,
+    get_events,
     get_all_events,
-    get_competitor_by_name
+    get_competitor_by_name,
+    get_history,
+    add_response,
+    add_outcome
 )
 
-from backend.analysis_engine import analyse_event
+from hindsight.memory import (
+    store_memory,
+    retrieve_memory,
+    reflect_memory
+)
 
+# Initialize database
+create_database()
+
+# Page configuration
 st.set_page_config(
     page_title="Strategic Intelligence Agent",
     page_icon="📊",
     layout="wide"
 )
-create_database()
 
 st.title("📊 Strategic Intelligence Agent")
 st.caption("AI-Powered Competitive Intelligence")
 
-st.info("Prototype mode — fictional data and mock analysis")
+st.info("Prototype mode — sample data and AI-assisted strategic analysis")
 
-if "events" not in st.session_state:
-    st.session_state.events = []
-
-# Sidebar
+# Sidebar navigation
 st.sidebar.title("Navigation")
 
 page = st.sidebar.radio(
@@ -40,12 +50,16 @@ page = st.sidebar.radio(
     ]
 )
 
-# Dashboard
+
+# --------------------------------------------------
+# DASHBOARD
+# --------------------------------------------------
+
 if page == "Dashboard":
 
     st.header("Overview")
 
-    events = st.session_state.events
+    events = get_all_events()
 
     competitors = {
         event["competitor"] for event in events
@@ -55,7 +69,7 @@ if page == "Dashboard":
 
     col1.metric("Competitors", len(competitors))
     col2.metric("Total Events", len(events))
-    col3.metric("Memory Status", "Demo")
+    col3.metric("Memory Status", "Connected")
 
     st.subheader("Recent Competitor Activities")
 
@@ -67,29 +81,11 @@ if page == "Dashboard":
     else:
         st.info("No competitor events added yet.")
 
-    # NEW CODE STARTS HERE
-    st.subheader("Saved Company Responses")
 
-    responses_found = False
+# --------------------------------------------------
+# ADD COMPETITOR EVENT
+# --------------------------------------------------
 
-    for event in st.session_state.events:
-        if event.get("response"):
-            responses_found = True
-            response = event["response"]
-
-            with st.expander(event["competitor"]):
-                st.write("Event:", event["description"])
-                st.write("Decision:", response["decision"])
-                st.write("Reason:", response["reason"])
-                st.write("Outcome:", response["outcome"])
-
-    if not responses_found:
-        st.info("No company responses recorded yet.")
-
-    # NEW CODE ENDS HERE
-
-
-# Add Event
 elif page == "Add Competitor Event":
 
     st.header("Add Competitor Event")
@@ -133,52 +129,83 @@ elif page == "Add Competitor Event":
     if submitted:
 
         if not competitor.strip() or not description.strip():
-            st.error("Please enter the name and description.")
+            st.error("Please enter the competitor name and description.")
 
-        elif evidence_status == "verified" and not source_url:
+        elif evidence_status == "verified" and not source_url.strip():
             st.error("Please provide an evidence source.")
 
         else:
-    existing_competitor = get_competitor_by_name(competitor)
 
-    if existing_competitor:
-        competitor_id = existing_competitor["competitor_id"]
-    else:
-        competitor_id = add_competitor(
-            competitor,
-            "Unknown",
-            ""
-        )
+            existing_competitor = get_competitor_by_name(
+                competitor.strip()
+            )
 
-    event = {
-        "competitor_id": competitor_id,
-        "event_type": event_type,
-        "description": description,
-        "event_date": str(event_date),
-        "source_url": source_url or "",
-        "evidence_status": evidence_status
-    }
+            if existing_competitor:
+                competitor_id = existing_competitor["competitor_id"]
 
-    add_event(event)
+            else:
+                competitor_id = add_competitor(
+                    competitor.strip(),
+                    "Unknown",
+                    ""
+                )
 
-    st.success("Event saved successfully in SQLite!")
+            event = {
+                "competitor_id": competitor_id,
+                "event_type": event_type,
+                "description": description,
+                "event_date": str(event_date),
+                "source_url": source_url or "",
+                "evidence_status": evidence_status
+            }
 
-# Strategic Analysis
+            try:
+                add_event(event)
+
+                memory_text = (
+                    f"Competitor: {competitor}. "
+                    f"Event type: {event_type}. "
+                    f"Description: {description}. "
+                    f"Date: {event_date}. "
+                    f"Evidence status: {evidence_status}. "
+                    f"Source: {source_url or 'Not provided'}."
+                )
+
+                store_memory(memory_text)
+
+                st.success(
+                    "Event successfully saved to SQLite and Hindsight!"
+                )
+
+            except Exception as e:
+                st.warning(
+                    "There was a problem saving the event or its memory."
+                )
+                st.error(str(e))
+
+
+# --------------------------------------------------
+# STRATEGIC ANALYSIS
+# --------------------------------------------------
+
 elif page == "Strategic Analysis":
 
     st.header("Strategic Analysis")
 
-    events = st.session_state.events
+    events = get_all_events()
 
     if not events:
+
         st.warning("Add a competitor event first.")
 
     else:
+
         index = st.selectbox(
             "Select Event",
             range(len(events)),
             format_func=lambda i: (
-                events[i]["competitor"] + " — "
+                events[i]["competitor"]
+                + " — "
                 + events[i]["description"]
             )
         )
@@ -189,19 +216,62 @@ elif page == "Strategic Analysis":
 
         if st.button("Analyse Event"):
 
-            st.warning("Mock analysis — AI not connected yet.")
+            try:
+                memories = retrieve_memory(event["description"])
+
+                st.subheader("Historical Intelligence Insight")
+
+                if memories:
+
+                    insight = reflect_memory(
+                        f"Analyse this competitor event: "
+                        f"{event['description']}. "
+                        f"Consider these historical memories: "
+                        f"{memories}. "
+                        "Suggest strategic options and explain "
+                        "the reasoning."
+                    )
+
+                    st.write(insight)
+
+                else:
+                    st.info(
+                        "No historical memories found for this event yet."
+                    )
+
+            except Exception as e:
+
+                st.error(
+                    f"Historical analysis failed: {e}"
+                )
 
             st.subheader("Potential Business Impact")
 
             if event["event_type"] == "pricing_change":
+
                 st.write(
-                    "Possible pricing pressure and "
-                    "increased competition."
+                    "Possible pricing pressure and increased competition."
                 )
-            else:
+
+            elif event["event_type"] == "product_launch":
+
                 st.write(
-                    "Evaluate the event's relevance "
-                    "to our company's strategy."
+                    "Evaluate product differentiation and potential "
+                    "market share impact."
+                )
+
+            elif event["event_type"] == "market_expansion":
+
+                st.write(
+                    "Evaluate changes in market competition and "
+                    "customer reach."
+                )
+
+            else:
+
+                st.write(
+                    "Evaluate the event's relevance to our company's "
+                    "strategy."
                 )
 
             st.subheader("Strategic Options")
@@ -210,7 +280,11 @@ elif page == "Strategic Analysis":
             st.write("**Monitor:** Observe market reactions.")
             st.write("**No Action:** Maintain current strategy.")
 
-# Historical Memory
+
+# --------------------------------------------------
+# HISTORICAL MEMORY
+# --------------------------------------------------
+
 elif page == "Historical Memory":
 
     st.header("Strategic Memory")
@@ -220,30 +294,63 @@ elif page == "Historical Memory":
     )
 
     if st.button("Recall Memory"):
-        st.info(
-            "Hindsight integration will be connected here."
-        )
+
+        if not query.strip():
+
+            st.warning("Please enter a question first.")
+
+        else:
+
+            try:
+                memories = retrieve_memory(query)
+
+                if memories:
+
+                    st.subheader("Retrieved Historical Memories")
+
+                    for memory in memories:
+                        st.write("• " + memory)
+
+                else:
+
+                    st.info("No relevant memories found.")
+
+            except Exception as e:
+
+                st.error(f"Memory retrieval failed: {e}")
 
     with st.expander("Example fictional memory"):
+
         st.write("Competitor: AlphaTech")
         st.write("Event: Reduced price by 15%")
         st.write("Response: Introduced premium feature")
         st.write("Illustrative outcome: Trial sign-ups rose 12%")
 
-# Company Response
+
+# --------------------------------------------------
+# COMPANY RESPONSE
+# --------------------------------------------------
+
 elif page == "Company Response":
 
     st.header("Record Company Response")
 
-    if not st.session_state.events:
+    events = get_all_events()
+
+    if not events:
+
         st.warning("Add a competitor event first.")
 
     else:
+
         index = st.selectbox(
             "Related Event",
-            range(len(st.session_state.events)),
+            range(len(events)),
             format_func=lambda i: (
-                st.session_state.events[i]["description"]            )
+                events[i]["competitor"]
+                + " — "
+                + events[i]["description"]
+            )
         )
 
         decision = st.selectbox(
@@ -252,13 +359,49 @@ elif page == "Company Response":
         )
 
         reason = st.text_area("Reason for Decision")
-        outcome = st.text_area("Recorded Outcome (if known)")
+
+        outcome = st.text_area(
+            "Recorded Outcome (if known)"
+        )
 
         if st.button("Save Response"):
-            st.session_state.events[index]["response"] = {
-                "decision": decision,
-                "reason": reason,
-                "outcome": outcome or "Pending"
-            }
 
-            st.success("Response saved in this demo session!")
+            try:
+                event_id = events[index]["event_id"]
+
+                response_id = add_response(
+                    event_id,
+                    decision,
+                    reason
+                )
+
+                if outcome.strip():
+
+                    add_outcome(
+                        response_id,
+                        "business_outcome",
+                        outcome,
+                        "fictional_demo"
+                    )
+
+                response_memory = (
+                    f"Company response to "
+                    f"{events[index]['competitor']}: "
+                    f"{events[index]['description']}. "
+                    f"Decision: {decision}. "
+                    f"Reason: {reason}. "
+                    f"Recorded outcome: "
+                    f"{outcome or 'Not yet known'}."
+                )
+
+                store_memory(response_memory)
+
+                st.success(
+                    "Company response saved to SQLite and Hindsight!"
+                )
+
+            except Exception as e:
+
+                st.error(
+                    f"Could not save the company response: {e}"
+                )
