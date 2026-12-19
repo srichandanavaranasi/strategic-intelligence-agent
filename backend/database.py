@@ -194,7 +194,42 @@ def get_history(competitor_id):
     conn.close()
     return history
 
+def get_competitor_by_name(name):
+    conn = get_connection()
+    cursor = conn.cursor()
 
+    cursor.execute(
+        "SELECT * FROM competitors WHERE name = ?",
+        (name,)
+    )
+
+    competitor = cursor.fetchone()
+    conn.close()
+
+    return dict(competitor) if competitor else None
+def get_all_events():
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT
+            competitors.name AS competitor,
+            events.event_id,
+            events.event_type,
+            events.description,
+            events.event_date,
+            events.source_url,
+            events.evidence_status
+        FROM events
+        JOIN competitors
+            ON events.competitor_id = competitors.competitor_id
+        ORDER BY events.event_date DESC
+    """)
+
+    events = [dict(row) for row in cursor.fetchall()]
+    conn.close()
+
+    return events
 if __name__ == "__main__":
     create_database()
     print("Database and all four tables created successfully!")
