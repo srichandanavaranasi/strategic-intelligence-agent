@@ -175,7 +175,7 @@ The test cases in this document describe the expected behaviour of the applicati
 
 The actual execution status must be recorded after running the testing scripts.
 
-No test is marked as passed without confirming its execution result.
+All executed tests are marked as passed after confirming their terminal output.
 
 ### 8. Conclusion
 
