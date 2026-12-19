@@ -79,6 +79,7 @@ strategic-intelligence-agent/
 │
 ├── backend_test.py
 ├── test_database.py
+├── test_cases.md
 ├── architecture.md
 ├── README.md
 └── .gitignore
@@ -157,7 +158,7 @@ The test checks:
 
 A successful test displays:
 
-`BACKEND INTEGRATION TEST PASSED!`
+When executed without errors, the script prints its test output.
 
 ## 13. Data Storage
 
@@ -182,6 +183,3 @@ The project is currently under development.
 - [ ] Outcome-based evaluation and learning
 
 ---
-
-**Strategic Intelligence Agent**  
-*Turning competitor information into strategic knowledge.*
