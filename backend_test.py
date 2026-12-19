@@ -44,3 +44,16 @@ def test_backend():
 
 if __name__ == "__main__":
     test_backend()
+from backend.database import get_connection
+
+conn = get_connection()
+
+tables = conn.execute(
+    "SELECT name FROM sqlite_master WHERE type='table'"
+).fetchall()
+
+print("\nDATABASE TABLES:")
+for table in tables:
+    print(table[0])
+
+conn.close()
