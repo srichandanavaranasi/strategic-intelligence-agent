@@ -1,12 +1,21 @@
 import streamlit as st
 import pandas as pd
 from datetime import date
+from backend.database import (
+    create_database,
+    add_competitor,
+    add_event,
+    get_all_events
+)
+
+from backend.analysis_engine import analyse_event
 
 st.set_page_config(
     page_title="Strategic Intelligence Agent",
     page_icon="📊",
     layout="wide"
 )
+create_database()
 
 st.title("📊 Strategic Intelligence Agent")
 st.caption("AI-Powered Competitive Intelligence")
